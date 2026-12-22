@@ -28,7 +28,7 @@ from osdagbridge_desktop.ui.dialogs.tabs.common import apply_field_style
 from osdagbridge_desktop.ui.dialogs.custom_messagebox import CustomMessageBox, MessageBoxType
 from osdagbridge_desktop.ui.dialogs.additional_input.drawings.custom_load_canvas import CustomLoadCanvas
 from osdagbridge_core.bridge_types.plate_girder.ui_fields_additional_input import CUSTOM_LOAD_TAB_SCHEMA
-from osdagbridge_core.core.utils.common import KEY_CARRIAGEWAY_WIDTH, KEY_SPAN
+from osdagbridge_core.core.utils.common import KEY_CARRIAGEWAY_WIDTH, KEY_CUSTOM_LOADS, KEY_SPAN
 
 
 class CustomLoadTab(QWidget):
@@ -37,6 +37,9 @@ class CustomLoadTab(QWidget):
         super().__init__(owner)
         self.owner = owner
         self.custom_load_items = getattr(owner, "custom_load_items", [])
+        if not self.custom_load_items:
+            # rows saved in the project
+            self.custom_load_items.extend(dict(row) for row in (getattr(owner, "working_input_dict", None) or {}).get(KEY_CUSTOM_LOADS) or [])
         owner.custom_load_items = self.custom_load_items
         self.schema = CUSTOM_LOAD_TAB_SCHEMA
         self._editing_load_data = None
@@ -757,6 +760,11 @@ class CustomLoadTab(QWidget):
             pixmap.save(path, "PNG")
             CustomMessageBox(title="Success", text=f"Saved: {os.path.basename(path)}", buttons=["OK"], dialogType=MessageBoxType.Success).exec()
 
+    # hand the rows to the design input so the analysis applies them
+    def _commit(self):
+        if hasattr(self.owner, "_on_field_edited"):
+            self.owner._on_field_edited(KEY_CUSTOM_LOADS, [dict(row) for row in self.custom_load_items])
+
     def _on_custom_load_type_changed(self, text):
         if text == "Point":
             self.custom_load_stack.setCurrentIndex(0)
@@ -896,6 +904,7 @@ class CustomLoadTab(QWidget):
         
         self._clear_inputs()
         self._refresh_custom_load_table()
+        self._commit()
         
         CustomMessageBox(title="Saved", text="Custom load has been saved.", buttons=["OK"], dialogType=MessageBoxType.Success).exec()
 
@@ -957,6 +966,7 @@ class CustomLoadTab(QWidget):
 
         self.custom_load_table.clearSelection()
         self._refresh_custom_load_table()
+        self._commit()
         
         CustomMessageBox(title="Deleted", text=f"{len(rows_to_delete)} custom load(s) deleted.", buttons=["OK"], dialogType=MessageBoxType.Information).exec()
 
@@ -978,5 +988,6 @@ class CustomLoadTab(QWidget):
         self.owner.custom_load_case_name_input.setEnabled(False)
         self.custom_load_items.clear()
         self._refresh_custom_load_table()
+        self._commit()
         if hasattr(self, '_editing_load_data'):
             self._editing_load_data = None

@@ -71,6 +71,13 @@ LABEL_STYLE       = "QLabel { color:#000; font-size:12px; background:transparent
 SMALL_LABEL_STYLE = "QLabel { color:#333; font-size:10px; font-weight:normal; background:transparent; }"
 
 
+DCR_KEYS = (
+    KEY_UTIL_FLEXURE, KEY_UTIL_SHEAR, KEY_UTIL_INTERACTION, KEY_UTIL_LTB,
+    KEY_UTIL_LONG_TRANS_SHEAR, KEY_UTIL_FATIGUE, KEY_UTIL_STRESS_LIMITATION,
+    KEY_UTIL_DEFLECTION_CRACK,
+)
+
+
 class NoScrollComboBox(QComboBox):
     def wheelEvent(self, event):
         event.ignore()
@@ -824,12 +831,7 @@ class OutputDock(QWidget):
 
     def reset(self):
         """Reset output dock to blank defaults when the lock is released."""
-        dcr_keys = (
-            KEY_UTIL_FLEXURE, KEY_UTIL_SHEAR, KEY_UTIL_INTERACTION, KEY_UTIL_LTB,
-            KEY_UTIL_LONG_TRANS_SHEAR, KEY_UTIL_FATIGUE, KEY_UTIL_STRESS_LIMITATION,
-            KEY_UTIL_DEFLECTION_CRACK,
-        )
-        for key in dcr_keys:
+        for key in DCR_KEYS:
             bar = self._w(key)
             if bar is not None:
                 bar.setVisible(True)
@@ -937,14 +939,14 @@ class OutputDock(QWidget):
         girder_name  = member_combo.currentText() if member_combo else "All"
         load_case    = lc_combo.currentText()     if lc_combo     else "Envelope"
 
-        dcr_values = self.backend.get_dcr_for_selection(girder_name, load_case)
-        if not dcr_values:
-            return
+        dcr_values = self.backend.get_dcr_for_selection(girder_name, load_case) or {}
 
-        for key, value in dcr_values.items():
+        # every bar, so none keeps the previous selection's value; a missing value hides its bar rather than showing 0
+        for key in DCR_KEYS:
             bar = self._w(key)
             if bar is None:
                 continue
+            value = dcr_values.get(key)
             if value is None:
                 bar.setVisible(False)
             else:
